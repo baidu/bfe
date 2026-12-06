@@ -56,7 +56,8 @@ type MockBackend struct {
 	// BFE from closing the request body while another request is processed.
 	HoldBeforeRead <-chan struct{}
 	// ResponseFunc, if non-nil, overrides Response/Body and is called for each
-	// request to determine the response status and body.
+	// request to determine the response status and body. Tests that change it
+	// while requests may still be in flight must use SetResponseFunc.
 	ResponseFunc func(r *http.Request, count int) (int, string)
 	// ResponseHeaders, if non-nil, is written to the response before the status code.
 	ResponseHeaders map[string]string
@@ -143,6 +144,15 @@ func (b *MockBackend) SetReadBeforeClose(n int) {
 	b.ReadBeforeClose = n
 }
 
+// SetResponseFunc sets ResponseFunc. It is called from tests while the server
+// may still be handling a previous request (e.g. a hanging handler woken by a
+// client abort), so the write must be synchronized with the handler reads.
+func (b *MockBackend) SetResponseFunc(f func(r *http.Request, count int) (int, string)) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.ResponseFunc = f
+}
+
 // NewMockBackend starts a local HTTP server that returns the given status code.
 func NewMockBackend(clusterName string, response int, body string) *MockBackend {
 	b := &MockBackend{
@@ -178,9 +188,11 @@ func (b *MockBackend) handler() http.HandlerFunc {
 		}
 
 		// snapshot under lock: tests may toggle ReadBeforeClose (via
-		// SetReadBeforeClose) while a previous request is still being handled
+		// SetReadBeforeClose) or swap ResponseFunc (via SetResponseFunc)
+		// while a previous request is still being handled
 		b.mu.Lock()
 		readBeforeClose := b.ReadBeforeClose
+		responseFunc := b.ResponseFunc
 		b.mu.Unlock()
 
 		if readBeforeClose > 0 {
@@ -218,8 +230,8 @@ func (b *MockBackend) handler() http.HandlerFunc {
 		}
 
 		status, body := b.Response, b.Body
-		if b.ResponseFunc != nil {
-			status, body = b.ResponseFunc(r, count)
+		if responseFunc != nil {
+			status, body = responseFunc(r, count)
 		}
 
 		if b.SSERaw != nil || b.SSEEvents != nil {

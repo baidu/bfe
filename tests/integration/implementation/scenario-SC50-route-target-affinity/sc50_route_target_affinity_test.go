@@ -580,9 +580,9 @@ func TestTC04_Target429UnbindsAndPenalizes(t *testing.T) {
 	} else {
 		failed, healthy = e.backendB, e.backendA
 	}
-	failed.ResponseFunc = func(r *http.Request, count int) (int, string) {
+	failed.SetResponseFunc(func(r *http.Request, count int) (int, string) {
 		return http.StatusTooManyRequests, `{"error":"rate limited"}`
-	}
+	})
 	failedCluster := clusterA
 	if failed == e.backendB {
 		failedCluster = clusterB
@@ -661,9 +661,9 @@ func TestTC05_FailoverReselectFalseKeepsBinding(t *testing.T) {
 	} else {
 		failed, healthy = e.backendB, e.backendA
 	}
-	failed.ResponseFunc = func(r *http.Request, count int) (int, string) {
+	failed.SetResponseFunc(func(r *http.Request, count int) (int, string) {
 		return http.StatusTooManyRequests, `{"error":"rate limited"}`
-	}
+	})
 
 	resp, body, err := e.sendRequest(apiKey, "sess-tc05")
 	if err != nil {
@@ -691,7 +691,7 @@ func TestTC05_FailoverReselectFalseKeepsBinding(t *testing.T) {
 	// Recovery: the session follows its original binding again. The bound
 	// target has been hit once per request so far: request 1 (200),
 	// request 2 (429, then rescued by the sibling), request 3 (200).
-	failed.ResponseFunc = nil
+	failed.SetResponseFunc(nil)
 	resp, body, err = e.sendRequest(apiKey, "sess-tc05")
 	if err != nil {
 		t.Fatalf("request 3 failed: %v", err)
@@ -861,10 +861,10 @@ func TestTC10_ClientAbortKeepsBinding(t *testing.T) {
 	}
 
 	// Hang the bound backend beyond the client timeout.
-	boundBackend.ResponseFunc = func(r *http.Request, count int) (int, string) {
+	boundBackend.SetResponseFunc(func(r *http.Request, count int) (int, string) {
 		time.Sleep(2 * time.Second)
 		return http.StatusOK, `{"ok":true}`
-	}
+	})
 
 	url := fmt.Sprintf("http://127.0.0.1:%d%s", e.bfePort, apiPath)
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(defaultBody))
@@ -892,7 +892,7 @@ func TestTC10_ClientAbortKeepsBinding(t *testing.T) {
 	}
 
 	// Recovery: the session follows its binding again.
-	boundBackend.ResponseFunc = nil
+	boundBackend.SetResponseFunc(nil)
 	resp, body, err := e.sendRequest(apiKey, "sess-tc10")
 	if err != nil {
 		t.Fatalf("recovery request failed: %v", err)
