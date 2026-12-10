@@ -38,8 +38,8 @@ theme:
     logo: logo
   favicon: assets/favicon.png
 
-copyright: 'Copyright BFE a Series of LF Projects, LLC<br/>For website terms of use, trademark policy and other project policies please see <a target="_blank"
-            href="https://lfprojects.org/policies/">lfprojects.org/policies/</a>.'
+copyright: 'Copyright © 2021 BFE作者 | 文档发布基于CC-BY-4.0授权许可 <br/>Copyright BFE a Series of LF Projects, LLC。有关网站使用条款、商标政策及其他项目政策，请参阅<a target="_blank"
+            href="https://lfprojects.org/policies/">lfprojects.org/policies/</a>。'
 
 markdown_extensions:
   - codehilite
